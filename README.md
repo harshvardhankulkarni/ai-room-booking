@@ -116,7 +116,7 @@ cd functions/booking_api && npm install && npm test
 cd ../mcp_booking && npm install && npm test
 ```
 
-There are 314 tests across the web app and the six functions. The API, notifier and directory-sync suites run a second time against the NoSQL backend. To deploy your own copy, see [docs/setup.md](docs/setup.md).
+There are 318 tests across the web app and the six functions. The API, notifier and directory-sync suites run a second time against the NoSQL backend. To deploy your own copy, see [docs/setup.md](docs/setup.md).
 
 ## Project layout
 

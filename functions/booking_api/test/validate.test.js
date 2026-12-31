@@ -63,3 +63,14 @@ test('online meeting: none / existing link / new Zoho Meeting with co-hosts and 
   assert.throws(() => v.validateOnline({ online_mode: 'ZOHO', guests: ['not-an-email'] }, me, people), /valid email/);
   assert.throws(() => v.validateOnline({ online_mode: 'TEAMS' }, me, people), /NONE, EXISTING or ZOHO/);
 });
+
+test('CSV export: a name that looks like a formula is written as text', () => {
+  const csv = toCsv({
+    rooms: [],
+    users: [{
+      name: '=HYPERLINK("x")', email: 'r@example.com', department: '+Sales', meetings: 1,
+      total_minutes: 60, organizer_minutes: 60, copartner_minutes: 0, internal_minutes: 60, client_minutes: 0, rooms: {},
+    }],
+  });
+  assert.ok(csv.split('\n')[1].startsWith(`"'=HYPERLINK(""x"")",r@example.com,'+Sales,`));
+});

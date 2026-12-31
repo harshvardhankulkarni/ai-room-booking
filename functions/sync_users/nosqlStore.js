@@ -62,20 +62,26 @@ const keyOf = (pk, sk) => ({ pk: { S: pk }, sk: { S: String(sk) } });
 const NOT_EXISTS = { function: { function_name: 'attribute_exists', args: [{ attribute_path: ['pk'] }] }, negate: true };
 
 // ---- ZCQL subset: SELECT cols FROM T [WHERE a AND b ...] [ORDER BY ROWID] [LIMIT n] ----
+// Splits on a separator only when it is outside a quoted value.
+const outsideQuotes = (sep) => new RegExp(`${sep}(?=(?:[^']*'[^']*')*[^']*$)`, 'i');
+const AND = outsideQuotes('\\s+AND\\s+');
+const COMMA = outsideQuotes(',');
 function parseValue(raw) {
   const v = raw.trim();
   if (/^'.*'$/s.test(v)) return v.slice(1, -1);
   if (v === 'true' || v === 'false') return v === 'true';
   if (/^-?\d+$/.test(v)) return v.length > 15 ? v : Number(v);
-  return Number(v);
+  const n = Number(v);
+  if (!v || Number.isNaN(n)) throw new Error(`Unsupported value: ${v}`);
+  return n;
 }
 function parseSelect(sql) {
   const m = /^SELECT\s+(.+?)\s+FROM\s+(\w+)(?:\s+WHERE\s+(.+?))?(?:\s+ORDER BY ROWID)?(?:\s+LIMIT\s+(\d+))?\s*$/is.exec(sql.trim());
   if (!m) throw new Error(`Unsupported query: ${sql}`);
   const [, cols, table, where, limit] = m;
-  const conds = (where ? where.split(/\s+AND\s+/i) : []).map((c) => {
+  const conds = (where ? where.split(AND) : []).map((c) => {
     const inM = /^(\w+)\s+IN\s*\((.*)\)$/is.exec(c.trim());
-    if (inM) return { col: inM[1], op: 'IN', value: inM[2].split(',').map((x) => String(parseValue(x))) };
+    if (inM) return { col: inM[1], op: 'IN', value: inM[2].split(COMMA).map((x) => String(parseValue(x))) };
     const cm = /^(\w+)\s*(>=|<=|=|>|<)\s*(.+)$/s.exec(c.trim());
     if (!cm) throw new Error(`Unsupported condition: ${c}`);
     return { col: cm[1], op: cm[2], value: parseValue(cm[3]) };

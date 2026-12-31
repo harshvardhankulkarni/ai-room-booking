@@ -100,8 +100,9 @@ async function timeSpent(app, user, { from, to, department } = {}) {
   return result;
 }
 
+// A leading = + - @ would run as a formula when the file is opened in a spreadsheet.
 const csvCell = (v) => {
-  const s = String(v ?? '');
+  const s = String(v ?? '').replace(/^(?=[=+\-@\t\r])/, "'");
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 const hours = (m) => (m / 60).toFixed(2);

@@ -1,14 +1,16 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const catalyst = require('zcatalyst-sdk-node');
+const { createFakeApp } = require('./fakeCatalyst');
 
 // Record which permission scope each Catalyst app was opened with.
-function stubSdk(t, currentUser) {
+function stubSdk(t, currentUser, data = createFakeApp()) {
   const opened = [];
   t.mock.method(catalyst, 'initialize', (req, opts = {}) => {
     const scope = opts.scope || 'user (default)';
     opened.push(scope);
     return {
+      ...(scope === 'admin' ? data : {}),
       scope,
       userManagement: () => ({
         getCurrentUser: async () => {
@@ -62,7 +64,6 @@ const botReq = (key, email) => ({
 });
 
 test('RoomBot button press with the right key acts as that person (never admin)', async (t) => {
-  const { createFakeApp } = require('./fakeCatalyst');
   const data = createFakeApp();
   await data.datastore().table('Settings').insertRow({ setting_key: 'bot_api_key', value: 'k3y-from-settings' });
   await data.datastore().table('OrgUsers').insertRow({ email: 'ravi@example.com', full_name: 'Ravi Kumar', zuid: '9', is_active: true });
@@ -77,7 +78,6 @@ test('RoomBot button press with the right key acts as that person (never admin)'
 });
 
 test('a wrong bot key, or no key and no session, is refused', async (t) => {
-  const { createFakeApp } = require('./fakeCatalyst');
   const data = createFakeApp();
   await data.datastore().table('Settings').insertRow({ setting_key: 'bot_api_key', value: 'k3y-from-settings' });
   await data.datastore().table('OrgUsers').insertRow({ email: 'ravi@example.com', full_name: 'Ravi', is_active: true });
@@ -112,7 +112,6 @@ const loadAuth = () => {
 };
 
 test('Zia OAuth: the identity is whoever Zoho says owns the token, never admin', async (t) => {
-  const { createFakeApp } = require('./fakeCatalyst');
   const data = createFakeApp();
   await data.datastore().table('OrgUsers').insertRow({ email: 'ravi@example.com', is_active: true });
   stubNoSession(t, data);
@@ -135,7 +134,6 @@ test('Zia OAuth: ZOHO_ACCOUNTS_URL changes where the token is checked', async (t
   const keep = process.env.ZOHO_ACCOUNTS_URL;
   t.after(() => { if (keep === undefined) delete process.env.ZOHO_ACCOUNTS_URL; else process.env.ZOHO_ACCOUNTS_URL = keep; });
   process.env.ZOHO_ACCOUNTS_URL = 'https://accounts.zoho.com';
-  const { createFakeApp } = require('./fakeCatalyst');
   const data = createFakeApp();
   await data.datastore().table('OrgUsers').insertRow({ email: 'ravi@example.com', is_active: true });
   const calls = fakeZohoInfo(t, () => ({ status: 200, body: { Email: 'ravi@example.com' } }));
@@ -146,7 +144,6 @@ test('Zia OAuth: ZOHO_ACCOUNTS_URL changes where the token is checked', async (t
 });
 
 test('Zia OAuth: an invalid or expired token, a Zoho error, or a network failure is a clean 401', async (t) => {
-  const { createFakeApp } = require('./fakeCatalyst');
   const cases = [
     { status: 401, body: { error: 'invalid_oauthtoken' } },
     { status: 500, body: {} },
@@ -165,7 +162,6 @@ test('Zia OAuth: an invalid or expired token, a Zoho error, or a network failure
 });
 
 test('Zia OAuth: other Authorization schemes are ignored and Zoho is never called', async (t) => {
-  const { createFakeApp } = require('./fakeCatalyst');
   stubNoSession(t, createFakeApp());
   const calls = fakeZohoInfo(t, () => ({ status: 200, body: { Email: 'ravi@example.com' } }));
   const { attachUser } = loadAuth();
@@ -180,7 +176,6 @@ test('Zia OAuth: other Authorization schemes are ignored and Zoho is never calle
 test('Zia OAuth: an outside (non-company) Zoho account is refused', async (t) => {
   // Same shape as the bot-key path: an unknown email never matches an OrgUsers row, so this is a
   // generic 401, not the nicer domain-specific 403 — consistent with how RoomBot already behaves.
-  const { createFakeApp } = require('./fakeCatalyst');
   stubNoSession(t, createFakeApp());
   fakeZohoInfo(t, () => ({ status: 200, body: { Email: 'someone@gmail.com', ZUID: 3 } }));
   const { attachUser } = loadAuth();
@@ -201,7 +196,6 @@ test('Zia OAuth never overrides a browser session or the bot key', async (t) => 
   // A wrong bot key is refused even with a valid Zoho token alongside it.
   t.mock.restoreAll();
   const calls2 = fakeZohoInfo(t, () => ({ status: 200, body: { Email: 'other@example.com' } }));
-  const { createFakeApp } = require('./fakeCatalyst');
   const data = createFakeApp();
   await data.datastore().table('Settings').insertRow({ setting_key: 'bot_api_key', value: 'k3y' });
   stubNoSession(t, data);
@@ -221,5 +215,15 @@ test('someone signed in with an outside account (e.g. a personal Zoho login) is 
   let nextCalled = false;
   await attachUser(r, out, () => { nextCalled = true; });
   assert.equal(nextCalled, false);
+  assert.equal(out.code, 403);
+});
+
+test('someone who left is refused in the browser too, even while their login still works', async (t) => {
+  const data = createFakeApp();
+  await data.datastore().table('OrgUsers').insertRow({ email: 'left@example.com', full_name: 'Left', zuid: '7', is_active: false });
+  stubSdk(t, { email_id: 'left@example.com', first_name: 'Left', zuid: 7, role_details: { role_name: 'App Administrator' } }, data);
+  const { attachUser } = loadAuth();
+  const out = res();
+  await attachUser(req(), out, () => assert.fail('must not continue'));
   assert.equal(out.code, 403);
 });

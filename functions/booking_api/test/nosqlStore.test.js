@@ -147,3 +147,11 @@ test('a lock whose reply was lost is recognised as ours on retry, not refused', 
   assert.equal(rows.length, 1);
   assert.equal(rows[0].booking_id, '10');
 });
+
+test('query values: AND or a comma inside quotes stays part of the value; a broken value is refused', () => {
+  const { parseSelect } = require('../lib/nosqlStore');
+  assert.deepEqual(parseSelect("SELECT * FROM T WHERE a = 'x AND b >= y' AND c = 1").conds,
+    [{ col: 'a', op: '=', value: 'x AND b >= y' }, { col: 'c', op: '=', value: 1 }]);
+  assert.deepEqual(parseSelect("SELECT * FROM T WHERE a IN ('x,y','z')").conds, [{ col: 'a', op: 'IN', value: ['x,y', 'z'] }]);
+  assert.throws(() => parseSelect("SELECT * FROM T WHERE a = 'x"), /Unsupported value/);
+});

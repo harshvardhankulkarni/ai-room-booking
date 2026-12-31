@@ -46,3 +46,8 @@ test('report emails count only people who accepted (or legacy rows without an an
   });
   assert.deepEqual(r.people.map((p) => p.email).sort(), ['host@example.com', 'old@example.com']);
 });
+
+test('CSV attachment: a name that looks like a formula is written as text', () => {
+  const csv = toCsv({ people: [{ name: '@SUM(A1)', email: 'a@example.com', department: '-x', meetings: 1, minutes: 60, client: 0, internal: 60, noShows: 0 }] });
+  assert.match(csv.split('\n')[1], /^'@SUM\(A1\),a@example\.com,'-x,/);
+});

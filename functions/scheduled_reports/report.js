@@ -109,7 +109,11 @@ function toHtml(report, title, logoUrl) {
 }
 
 function toCsv(report) {
-  const cell = (v) => (/[",\n]/.test(String(v ?? '')) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? ''));
+  // A leading = + - @ would run as a formula when the file is opened in a spreadsheet.
+  const cell = (v) => {
+    const s = String(v ?? '').replace(/^(?=[=+\-@\t\r])/, "'");
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
   const rows = [['Name', 'Email', 'Department', 'Meetings', 'Hours', 'Client hours', 'Internal hours', 'No-shows']]
     .concat(report.people.map((u) => [u.name, u.email, u.department, u.meetings, hours(u.minutes), hours(u.client), hours(u.internal), u.noShows]));
   return `﻿${rows.map((r) => r.map(cell).join(',')).join('\n')}`;

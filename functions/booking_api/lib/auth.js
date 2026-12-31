@@ -90,8 +90,15 @@ function dataApp(req) {
   }
 }
 
+// A Catalyst login can outlive the job. No row yet is fine: that is a first sign-in before the nightly sync.
+async function hasLeft(app, email) {
+  const rows = await query(app, 'OrgUsers', `SELECT is_active FROM OrgUsers WHERE email = '${esc(email)}'`);
+  return rows.length > 0 && !rows.some((r) => String(r.is_active) === 'true');
+}
+
 async function attachUser(req, res, next) {
   let user;
+  let left = false;
   try {
     // Data Store work runs with the app's own (admin) permissions: App Users have no table write
     // access, and every rule about who may do what is enforced here in the API, not by table ACLs.
@@ -112,7 +119,8 @@ async function attachUser(req, res, next) {
         if (isStorageProblem(e) || !zohoToken(req)) throw e;
         user = null;
       }
-      if (!user && zohoToken(req)) user = await oauthUser(req);
+      if (user) left = await hasLeft(req.catalyst, user.email);
+      else if (zohoToken(req)) user = await oauthUser(req);
     }
   } catch (e) {
     // Storage trouble is reported as such (503), not as "Not signed in".
@@ -125,6 +133,7 @@ async function attachUser(req, res, next) {
   if (!isAllowedEmail(user.email)) {
     return res.status(403).json({ error: `Only ${cfg.ALLOWED_DOMAINS.map((d) => `@${d}`).join(', ')} accounts can use Room Booking.`, code: 'NOT_COMPANY_ACCOUNT' });
   }
+  if (left) return res.status(403).json({ error: 'This account is no longer active.', code: 'ACCOUNT_INACTIVE' });
   req.user = user;
   return next();
 }

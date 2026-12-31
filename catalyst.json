@@ -1,0 +1,17 @@
+{
+  "functions": {
+    "targets": [
+      "booking_api",
+      "notifier",
+      "sync_users",
+      "user_validation",
+      "scheduled_reports",
+      "mcp_booking"
+    ],
+    "ignore": [],
+    "source": "functions"
+  },
+  "client": {
+    "source": "client"
+  }
+}

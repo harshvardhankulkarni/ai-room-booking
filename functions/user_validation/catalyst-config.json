@@ -1,0 +1,13 @@
+{
+  "deployment": {
+    "name": "user_validation",
+    "stack": "node20",
+    "type": "basicio",
+    "env_variables": {
+      "ALLOWED_DOMAINS": "example.com"
+    }
+  },
+  "execution": {
+    "main": "index.js"
+  }
+}

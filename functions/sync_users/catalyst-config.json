@@ -1,0 +1,15 @@
+{
+  "deployment": {
+    "name": "sync_users",
+    "stack": "node20",
+    "type": "job",
+    "env_variables": {
+      "CLIQ_API": "https://cliq.zoho.in/api/v2",
+      "ALLOWED_DOMAINS": "example.com",
+      "ZOHO_CONNECTION": "zoho_cliq"
+    }
+  },
+  "execution": {
+    "main": "index.js"
+  }
+}

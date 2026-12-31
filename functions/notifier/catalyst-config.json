@@ -1,0 +1,39 @@
+{
+  "deployment": {
+    "name": "notifier",
+    "stack": "node20",
+    "type": "job",
+    "env_variables": {
+      "CLIQ_ENABLED": "true",
+      "CLIQ_API": "https://cliq.zoho.in/api/v2",
+      "CLIQ_BOT": "roombot",
+      "CALENDAR_ENABLED": "true",
+      "CALENDAR_API": "https://calendar.zoho.in/api/v1",
+      "CALENDAR_UID": "",
+      "MAIL_ENABLED": "false",
+      "MAIL_FROM": "",
+      "APP_URL": "https://your-app.development.catalystserverless.in/app/",
+      "REMINDER_MINUTES": "15",
+      "END_PROMPT_MINUTES": "5",
+      "AUTO_RELEASE_MINUTES": "15",
+      "CRM_ENABLED": "false",
+      "CRM_API": "https://www.zohoapis.in/crm/v6",
+      "MEETING_ENABLED": "true",
+      "MEETING_API": "https://meeting.zoho.in/api/v2",
+      "MEETING_ZSOID": "",
+      "MEETING_PRESENTER": "",
+      "RECEPTION_CHANNEL": "",
+      "RECEPTION_DIGEST_TIME": "08:30",
+      "ZOHO_CONNECTION": "zoho_cliq",
+      "CRM_CONNECTION": "",
+      "MEETING_CONNECTION": "zohomeetings",
+      "CONFIRM_EVERY_MINUTES": "5",
+      "CLIQ_REPLY_FUNCTION": "roombookingreply",
+      "CLIQ_FUNCTION_OWNER": "asha.rao@example.com",
+      "CALENDAR_CONNECTION": "zoho_calender"
+    }
+  },
+  "execution": {
+    "main": "index.js"
+  }
+}

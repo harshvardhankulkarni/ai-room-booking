@@ -1,0 +1,14 @@
+{
+  "name": "notifier",
+  "version": "1.0.0",
+  "main": "index.js",
+  "private": true,
+  "dependencies": {
+    "pg": "^8.23.1",
+    "zcatalyst-sdk-node": "^3.4.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js && node ../booking_api/test/runNoSql.js test",
+    "test:pg": "node ../booking_api/test/runPg.js test"
+  }
+}

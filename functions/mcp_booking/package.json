@@ -1,0 +1,14 @@
+{
+  "name": "mcp_booking",
+  "version": "1.0.0",
+  "main": "index.js",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.1",
+    "express": "^4.22.3",
+    "zod": "^3.25.76"
+  }
+}

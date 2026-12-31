@@ -1,0 +1,16 @@
+{
+	"deployment": {
+		"name": "mcp_booking",
+		"stack": "node20",
+		"type": "advancedio",
+		"env_variables": {
+			"BOOKING_API_URL": "https://your-app.development.catalystserverless.in/server/booking_api",
+			"ALLOWED_DOMAINS": "example.com",
+			"MCP_ALLOWED_USERS": "asha.rao@example.com,maya.iyer@example.com",
+			"UPSTREAM_TIMEOUT_MS": "15000"
+		}
+	},
+	"execution": {
+		"main": "index.js"
+	}
+}

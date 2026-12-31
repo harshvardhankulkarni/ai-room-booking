@@ -1,0 +1,425 @@
+openapi: 3.0.3
+info:
+  title: Room Booking (for Zia Agent Studio)
+  version: "1.0.0"
+  description: >
+    The booking_api endpoints described as tools for an AI agent platform that takes OpenAPI tools
+    but has no MCP client. MCP clients use functions/mcp_booking instead. See docs/ai-agent.md.
+
+    check_availability and suggest_slots are one operation here, because both are
+    GET /availability/check and OpenAPI allows one operationId per path and method.
+
+servers:
+  - url: https://your-app.development.catalystserverless.in/server/booking_api
+    description: Development
+
+security:
+  - BotKeyAuth: []
+
+components:
+  securitySchemes:
+    BotKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Bot-Key
+      description: >
+        Shared secret. Same value as the Settings row booking_api reads for bot access
+        (setting_key = 'bot_api_key'). Configure this once as the tool group's connection —
+        never let the model see or set it.
+
+  parameters:
+    ActingUserHeader:
+      name: X-Acting-User
+      in: header
+      required: true
+      schema:
+        type: string
+        format: email
+      description: >
+        Email of the person in the chat. It must come from the platform's verified identity, never
+        from the model or from conversation text: otherwise anyone could act as someone else. If the
+        platform can't supply it per person, use per-user OAuth instead (docs/ai-agent.md).
+      x-zia-agent-param-type: system
+
+    ClientHeader:
+      name: X-Client
+      in: header
+      required: false
+      schema:
+        type: string
+        default: zia
+      description: Logged only, not security-relevant.
+
+  schemas:
+    RoomId:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{1,40}$'
+    BookingId:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{1,40}$'
+    Date:
+      type: string
+      pattern: '^\d{4}-\d{2}-\d{2}$'
+      description: YYYY-MM-DD, office time zone (IST)
+    Time:
+      type: string
+      pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+      description: HH:MM, 24-hour, on a 15-minute boundary
+    DurationMinutes:
+      type: integer
+      minimum: 15
+      maximum: 480
+      multipleOf: 15
+      description: Office limit is normally 15-120; server enforces the real bound.
+    Participants:
+      type: array
+      maxItems: 9
+      items: { type: string, format: email }
+      description: Emails of colleagues to invite (not including the user, who is always the organizer). Use find_people to look them up.
+    Suggestion:
+      type: object
+      properties:
+        room_id: { type: string }
+        room_name: { type: string }
+        date: { type: string }
+        start: { type: string }
+        end: { type: string }
+        label: { type: string }
+    ConflictResponse:
+      type: object
+      description: Returned with HTTP 409 when the requested slot is not free.
+      properties:
+        error: { type: string }
+        conflict:
+          type: object
+          properties:
+            type: { type: string, enum: [room, person, capacity] }
+            message: { type: string }
+        suggestions:
+          type: array
+          items: { $ref: '#/components/schemas/Suggestion' }
+      required: [suggestions]
+    ErrorResponse:
+      type: object
+      properties:
+        error: { type: string }
+
+paths:
+  /rooms:
+    get:
+      operationId: list_rooms
+      summary: List rooms
+      description: List the bookable meeting rooms with their id, name and capacity.
+      parameters: [{ $ref: '#/components/parameters/ActingUserHeader' }, { $ref: '#/components/parameters/ClientHeader' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string }
+                    name: { type: string }
+                    max_people: { type: integer }
+                    is_active: { type: boolean }
+
+  /users:
+    get:
+      operationId: find_people
+      summary: Find colleagues
+      description: Search the company directory by name or email, to get the emails of people to invite.
+      parameters:
+        - { $ref: '#/components/parameters/ActingUserHeader' }
+        - { $ref: '#/components/parameters/ClientHeader' }
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 100 }
+          description: Part of a name or email
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    email: { type: string }
+                    name: { type: string }
+
+  /availability/check:
+    get:
+      operationId: check_or_suggest_availability
+      summary: Check a specific slot, or find the best free slots
+      description: >
+        Give `start` to check one specific time (room, the user, and any participants). Leave
+        `start` out to get the earliest/best free slots instead ("find me a time"). Either way,
+        does not book anything. If the requested slot is not free, or no `start` was given, the
+        response's `suggestions` array has the best alternatives — offer those to the user rather
+        than just reporting failure. Searches following working days if the day is full.
+      parameters:
+        - { $ref: '#/components/parameters/ActingUserHeader' }
+        - { $ref: '#/components/parameters/ClientHeader' }
+        - { name: date, in: query, required: true, schema: { $ref: '#/components/schemas/Date' } }
+        - { name: duration_minutes, in: query, required: true, schema: { $ref: '#/components/schemas/DurationMinutes' } }
+        - name: start
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/Time' }
+          description: Leave out for "any time that day" / earliest suitable slots.
+        - name: room_id
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/RoomId' }
+          description: Leave out for "any room".
+        - name: participants
+          in: query
+          required: false
+          schema: { type: string }
+          description: Comma-separated emails; their meetings are respected too.
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 10 }, description: "Max suggestions (default 3)." }
+        - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 90 }, description: "Working days ahead to search (default 7)." }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  available: { type: boolean }
+                  conflict:
+                    type: object
+                    properties:
+                      type: { type: string, enum: [room, person, capacity] }
+                      message: { type: string }
+                  suggestions:
+                    type: array
+                    items: { $ref: '#/components/schemas/Suggestion' }
+
+  /bookings:
+    post:
+      operationId: book_room
+      summary: Book a room
+      description: >
+        Book a meeting room for the current user (always the organizer). IMPORTANT: only call this
+        AFTER you have shown the user the exact details (room, date, start-end, title, meeting
+        type/client, purpose, people) and the user has explicitly answered YES in their latest
+        message. If they have not confirmed, or said no, or changed anything, ask again instead of
+        calling this tool. Never call it on your own initiative. If the slot is taken the response
+        is 409 with `suggestions` — offer those, then (after a new yes) book the chosen one.
+      parameters: [{ $ref: '#/components/parameters/ActingUserHeader' }, { $ref: '#/components/parameters/ClientHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [room_id, date, start, duration_minutes, title, meeting_type, purpose]
+              properties:
+                room_id: { $ref: '#/components/schemas/RoomId' }
+                date: { $ref: '#/components/schemas/Date' }
+                start: { $ref: '#/components/schemas/Time' }
+                duration_minutes: { $ref: '#/components/schemas/DurationMinutes' }
+                title: { type: string, minLength: 1, maxLength: 120 }
+                meeting_type: { type: string, enum: [INTERNAL, CLIENT] }
+                client_name: { type: string, maxLength: 150, description: "Required when meeting_type is CLIENT. Use find_client to match the CRM name." }
+                crm_account_id: { type: string, pattern: '^\d{1,30}$' }
+                purpose: { type: string, minLength: 1, maxLength: 500 }
+                participants: { $ref: '#/components/schemas/Participants' }
+      responses:
+        '201':
+          description: Booked
+          content:
+            application/json:
+              schema: { type: object }
+        '409':
+          description: Slot not free
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConflictResponse' }
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /bookings/me:
+    get:
+      operationId: list_my_bookings
+      summary: My bookings
+      description: List the current user's own bookings and meetings they are invited to (ids, rooms, times, status).
+      parameters: [{ $ref: '#/components/parameters/ActingUserHeader' }, { $ref: '#/components/parameters/ClientHeader' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { type: object } }
+
+  /bookings/{id}:
+    delete:
+      operationId: cancel_booking
+      summary: Cancel a booking
+      description: >
+        Cancel one of the user's bookings and free the room. Confirm with the user which meeting
+        (title, date, time) before calling. Set scope=series to cancel all future dates of a
+        repeating meeting.
+      parameters:
+        - { $ref: '#/components/parameters/ActingUserHeader' }
+        - { $ref: '#/components/parameters/ClientHeader' }
+        - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/BookingId' } }
+        - name: scope
+          in: query
+          required: false
+          schema: { type: string, enum: [series] }
+          description: "'series' = cancel every future meeting in this repeating series."
+      responses:
+        '200': { description: Cancelled }
+    patch:
+      operationId: reschedule_booking
+      summary: Reschedule a booking
+      description: >
+        Move one of the user's bookings to a new date, time, length and/or room. Only the given
+        fields change. Confirm the new details with the user (explicit yes) before calling. If the
+        new slot is taken the response is 409 with `suggestions` to offer.
+      parameters:
+        - { $ref: '#/components/parameters/ActingUserHeader' }
+        - { $ref: '#/components/parameters/ClientHeader' }
+        - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/BookingId' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                date: { $ref: '#/components/schemas/Date' }
+                start: { $ref: '#/components/schemas/Time' }
+                duration_minutes: { $ref: '#/components/schemas/DurationMinutes' }
+                room_id: { $ref: '#/components/schemas/RoomId' }
+      responses:
+        '200': { description: Rescheduled }
+        '409':
+          description: New slot not free
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConflictResponse' }
+
+  /bookings/{id}/confirm:
+    post:
+      operationId: confirm_room_in_use
+      summary: "Confirm I'm using the room"
+      description: >
+        Confirm the user is actually using the room for a booking that is about to start or has
+        started (answers the "are you using it?" reminder so the room is not released).
+      parameters:
+        - { $ref: '#/components/parameters/ActingUserHeader' }
+        - { $ref: '#/components/parameters/ClientHeader' }
+        - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/BookingId' } }
+      responses:
+        '200': { description: Confirmed }
+
+  /bookings/{id}/extend:
+    post:
+      operationId: extend_meeting
+      summary: Extend a meeting
+      description: Extend a meeting that is in progress by the standard step, if the room and people are free.
+      parameters:
+        - { $ref: '#/components/parameters/ActingUserHeader' }
+        - { $ref: '#/components/parameters/ClientHeader' }
+        - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/BookingId' } }
+      responses:
+        '200': { description: Extended }
+
+  /bookings/{id}/end:
+    post:
+      operationId: end_meeting
+      summary: End a meeting now
+      description: End a meeting that is in progress now and free the room for others.
+      parameters:
+        - { $ref: '#/components/parameters/ActingUserHeader' }
+        - { $ref: '#/components/parameters/ClientHeader' }
+        - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/BookingId' } }
+      responses:
+        '200': { description: Ended }
+
+  /bookings/series:
+    post:
+      operationId: book_repeating
+      summary: Book a repeating meeting
+      description: >
+        Book the same room and time on several dates (DAILY = working days, WEEKLY = same
+        weekday). IMPORTANT: only call this AFTER the user has explicitly answered YES to the
+        exact details, same rule as book_room. Free dates are booked; busy or closed dates come
+        back in `skipped`, each with `suggestions` to offer.
+      parameters: [{ $ref: '#/components/parameters/ActingUserHeader' }, { $ref: '#/components/parameters/ClientHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [room_id, date, start, duration_minutes, title, meeting_type, purpose, repeat]
+              properties:
+                room_id: { $ref: '#/components/schemas/RoomId' }
+                date: { $ref: '#/components/schemas/Date', description: "First date." }
+                start: { $ref: '#/components/schemas/Time' }
+                duration_minutes: { $ref: '#/components/schemas/DurationMinutes' }
+                title: { type: string, minLength: 1, maxLength: 120 }
+                meeting_type: { type: string, enum: [INTERNAL, CLIENT] }
+                client_name: { type: string, maxLength: 150 }
+                crm_account_id: { type: string, pattern: '^\d{1,30}$' }
+                purpose: { type: string, minLength: 1, maxLength: 500 }
+                participants: { $ref: '#/components/schemas/Participants' }
+                repeat:
+                  type: object
+                  required: [frequency, count]
+                  properties:
+                    frequency: { type: string, enum: [DAILY, WEEKLY] }
+                    count: { type: integer, minimum: 2, maximum: 52, description: "Server limit is normally 12." }
+      responses:
+        '200':
+          description: Series created (some dates may be in `skipped`)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  series_id: { type: string }
+                  created: { type: array, items: { type: object } }
+                  skipped:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        date: { type: string }
+                        suggestions: { type: array, items: { $ref: '#/components/schemas/Suggestion' } }
+
+  /crm/accounts:
+    get:
+      operationId: find_client
+      summary: Find a client
+      description: Search CRM accounts by name, to fill client_name (and crm_account_id) for a CLIENT meeting.
+      parameters:
+        - { $ref: '#/components/parameters/ActingUserHeader' }
+        - { $ref: '#/components/parameters/ClientHeader' }
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 100 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string }
+                    name: { type: string }

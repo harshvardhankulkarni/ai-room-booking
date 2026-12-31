@@ -1,0 +1,46 @@
+/* Catalyst embedded sign-in form, styled to match the app (loaded via css_url).
+   css_url replaces Catalyst's own stylesheet, so import it first: it hides the password/OTP steps until needed. */
+@import url('/__catalyst/auth/static-file?file_name=embedded_signin.css');
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Yantramanav:wght@500;700&display=swap');
+
+body { background: transparent !important; font-family: Roboto, sans-serif !important; }
+.signin_container { margin: 0 !important; width: 100% !important; }
+.signin_box { padding: 0 !important; width: 100% !important; box-sizing: border-box; }
+#signin_div { width: 100% !important; }
+.Alert, .Errormsg { margin-left: 0 !important; margin-right: 0 !important; width: 100% !important; border-radius: 8px; }
+
+.signin_head { padding: 4px 0 0 !important; margin: 0 0 18px !important; text-align: left; }
+#headtitle { font-family: Yantramanav, Roboto, sans-serif !important; font-weight: 700; font-size: 20px !important; color: #2f3a40 !important; }
+
+.textbox_div { margin-bottom: 18px !important; }
+.textbox {
+  box-sizing: border-box; width: 100% !important; height: 46px !important;
+  border: 1px solid #d5e1e5 !important; border-radius: 8px !important;
+  padding: 0 14px !important; font-family: Roboto, sans-serif !important; font-size: 16px !important; color: #2f3a40 !important;
+  background: #fff !important;
+}
+.textbox:focus { border-color: #008eaa !important; box-shadow: 0 0 0 3px rgba(35, 179, 207, 0.25) !important; outline: none; }
+.textbox::placeholder { color: #8a979c; }
+.textbox_div { position: relative !important; }
+.show_hide_password { position: absolute !important; top: 10px !important; right: 12px !important; left: auto !important; margin: 0 !important; cursor: pointer; }
+#password { padding-right: 46px !important; }
+
+.btn.blue, #nextbtn {
+  width: 100% !important; height: 46px !important; border: 0 !important; border-radius: 8px !important;
+  background: #04728b !important; color: #fff !important; cursor: pointer;
+  font-family: Roboto, sans-serif !important; font-size: 16px !important; font-weight: 700 !important;
+  text-transform: none !important; letter-spacing: 0 !important; box-shadow: none !important;
+}
+.btn.blue:hover, #nextbtn:hover { background: #035b6e !important; }
+.btn.blue span, #nextbtn span { font-family: inherit !important; font-size: inherit !important; text-transform: none !important; }
+
+.hellouser .username { color: #2f3a40 !important; font-weight: 500; }
+.bluetext, .Notyou { color: #04728b !important; }
+#forgotpassword { margin-top: 16px !important; text-align: center; }
+#forgotpassword a { color: #04728b !important; font-size: 14px !important; font-weight: 500; }
+
+/* Let the form be as tall as its content; the app sizes the iframe to fit (no inner scrollbar). */
+html, body { overflow: hidden !important; height: auto !important; min-height: 0 !important; }
+.signin_container, .signin_box, #signin_flow { min-height: 0 !important; height: auto !important; }
+/* Secondary links (email OTP, forgot password, back) in the app's teal, not the default blue. */
+#signin_div a, .signin_box a, .textbox_actions a, .textbox_actions span, #enableotpoption, #enableforgot { color: #04728b !important; }

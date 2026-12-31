@@ -1,0 +1,30 @@
+/* Rooms day grid, week view, ribbons, Reports and Admin refinements (loaded after styles.css, so same-specificity rules here win). */
+
+/* Home: meetings on the left, rooms on the right on wide screens */
+@media (min-width: 1200px) {
+  .home .page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 440px); column-gap: 32px; align-items: start; }
+  .home .page > * { grid-column: 1; }
+  .home .page > .rooms-panel { grid-column: 2; grid-row: 1 / span 6; position: sticky; top: 24px; }
+}
+
+/* Room ribbon: taller, so blocks and the now-marker are easier to see and hit */
+.track { height: 44px; }
+
+/* Reports: numbers line up on the right; utilisation shows as a bar */
+.table .num, .table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.util { display: inline-flex; align-items: center; gap: 10px; justify-content: flex-end; }
+.util-bar { width: 80px; height: 8px; border-radius: 4px; background: var(--wash); overflow: hidden; display: inline-block; }
+.util-bar i { display: block; height: 100%; background: var(--action); }
+@media (max-width: 760px) { .util-bar { width: 56px; } }
+
+/* Week view */
+.mini-track { height: 22px; }
+.week td.closed, .week th.closed { width: 72px; }
+.week-sum { font-variant-numeric: tabular-nums; }
+.week-open { font-size: 0.78rem; color: var(--action); opacity: 0; transition: opacity 120ms; }
+.week-cell:hover .week-open, .week-cell:focus-visible .week-open { opacity: 1; }
+.week-list ul li.mine { box-shadow: inset 3px 0 0 var(--action); padding-left: 8px; }
+
+/* A free spot on a room's ribbon is clickable (opens the booking on that time) */
+.track-free-click { cursor: pointer; }
+.track-free-click .blk { cursor: pointer; }

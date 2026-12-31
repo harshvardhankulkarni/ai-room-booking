@@ -1,0 +1,12 @@
+node_modules/
+client/
+.catalyst/
+.catalystrc
+.catalyst-auth/
+.vscode/
+.claude/
+*.log
+.env
+.env.*
+!.env.mock
+secrets.json

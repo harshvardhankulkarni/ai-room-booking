@@ -1,0 +1,30 @@
+{
+  "deployment": {
+    "name": "booking_api",
+    "stack": "node20",
+    "type": "advancedio",
+    "env_variables": {
+      "ALLOWED_DOMAINS": "example.com",
+      "OFFICE_START": "09:00",
+      "OFFICE_END": "20:00",
+      "MIN_DURATION_MINUTES": "15",
+      "MAX_DURATION_MINUTES": "120",
+      "MAX_ADVANCE_DAYS": "90",
+      "WORK_DAYS": "1,2,3,4,5",
+      "CONFIRM_WINDOW_MINUTES": "15",
+      "SUGGEST_DAYS": "7",
+      "BOT_API_KEY": "",
+      "MAX_SERIES": "12",
+      "MAX_HOURS_PER_WEEK": "0",
+      "MAX_FUTURE_BOOKINGS": "0",
+      "CRM_ENABLED": "false",
+      "CRM_API": "https://www.zohoapis.in/crm/v6",
+      "WORKING_SATURDAYS": "none",
+      "ZOHO_CONNECTION": "zoho_cliq",
+      "CRM_CONNECTION": ""
+    }
+  },
+  "execution": {
+    "main": "index.js"
+  }
+}

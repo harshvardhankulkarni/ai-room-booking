@@ -1,0 +1,20 @@
+{
+  "deployment": {
+    "name": "scheduled_reports",
+    "stack": "node20",
+    "type": "cron",
+    "env_variables": {
+      "MAIL_FROM": "",
+      "APP_URL": "https://your-app.development.catalystserverless.in/app/",
+      "REPORT_ADMIN_EMAILS": "",
+      "REPORT_MANAGEMENT_EMAILS": "",
+      "OFFICE_START": "09:00",
+      "OFFICE_END": "20:00",
+      "WORK_DAYS": "1,2,3,4,5",
+      "WORKING_SATURDAYS": "none"
+    }
+  },
+  "execution": {
+    "main": "index.js"
+  }
+}
